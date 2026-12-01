@@ -115,6 +115,13 @@ a{color:inherit}
 .photo-frame .bg{position:absolute;inset:-24px;background-size:cover;background-position:center;filter:blur(18px) brightness(.4)}
 .photo-frame img{position:relative;display:block;width:100%;height:100%;object-fit:contain;max-width:100%}
 .dest-inline .photo-frame{border-radius:10px}
+.photo-credit{position:absolute;right:8px;bottom:8px;z-index:2;font-family:var(--f-mono);font-size:10px;letter-spacing:.02em;color:#f4f0e6;background:rgba(0,0,0,.55);padding:2px 7px;border-radius:4px;max-width:calc(100% - 16px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.photo-dots{position:absolute;left:0;right:0;bottom:10px;z-index:2;display:flex;justify-content:center;gap:8px}
+.photo-dots button{width:28px;height:28px;border:0;background:transparent;padding:0;cursor:pointer;display:grid;place-items:center}
+.photo-dots button::after{content:"";width:9px;height:9px;border-radius:50%;background:rgba(244,240,230,.45);transition:background .2s,transform .2s}
+.photo-dots button[aria-current="true"]::after{background:var(--gold);transform:scale(1.25)}
+.photo-dots button:focus-visible{outline:2px solid var(--gold);outline-offset:1px;border-radius:50%}
+.photo-frame.multi .photo-credit{bottom:44px}
 .panel-body{padding:24px 28px 28px;display:grid;gap:16px}
 .panel-name{font-family:var(--f-display);font-weight:900;font-size:56px;line-height:.9;text-transform:uppercase;margin:0}
 .hook{font-size:20px;line-height:1.45;margin:0;color:var(--ink);text-wrap:pretty}
@@ -442,6 +449,10 @@ footer a{color:var(--muted)}
      hook:{en:'The whole colonial city at your feet, watched over by a winged Virgin. From up here, Quito finally makes sense.',
            es:'Toda la ciudad colonial a tus pies, bajo la mirada de una Virgen con alas. Desde aquí arriba, Quito por fin tiene sentido.'}},
     {id:'teleferico', g:'half', name:'TelefériQo', drive:'20 min', time:'3–4 h', alt:3945,
+     photo:'/images/web/teleferiqo-gondolas.webp',
+     photos:[
+       {src:'/images/web/teleferiqo-gondolas.webp', credit:'Foto: AndrewDressel · CC BY-SA 4.0 · Wikimedia Commons',
+        alt:{en:'TelefériQo gondolas climbing the slopes of Pichincha, with the valley below', es:'Cabinas del TelefériQo subiendo por las laderas del Pichincha, con el valle de fondo'}}],
      hook:{en:'One cable car ride and Quito is a thousand meters below your feet. On a clear morning, Cotopaxi says hello.',
            es:'Un viaje en teleférico y Quito queda mil metros bajo tus pies. En una mañana despejada, el Cotopaxi te saluda.'}},
     {id:'mitad', g:'half', name:'Mitad del Mundo', drive:'50 min', time:'4–5 h', alt:2480,
@@ -477,8 +488,25 @@ footer a{color:var(--muted)}
   function waLink(trip){ return WA + encodeURIComponent(trip ? t().waTrip(trip.name) : t().waGeneral); }
   // vertical photos are shown whole (zoomed out), over a blurred copy of themselves
   function photoFrame(trip){
-    return '<div class="photo-frame"><div class="bg" style="background-image:url(' + trip.photo + ')"></div><img src="' + trip.photo + '" alt="' + esc(trip.photoAlt[lang]) + '" loading="lazy"></div>';
+    // a trip can carry several photos (trip.photos); each may have a credit line for licensed images
+    var ps = trip.photos || [{src:trip.photo, alt:trip.photoAlt}], p = ps[0], many = ps.length > 1;
+    var dots = many ? '<div class="photo-dots">' + ps.map(function(x, i){
+      return '<button type="button" data-photo="' + i + '" aria-label="' + (lang === 'es' ? 'Foto ' : 'Photo ') + (i + 1) + '" aria-current="' + (i === 0) + '"></button>';
+    }).join('') + '</div>' : '';
+    return '<div class="photo-frame' + (many ? ' multi' : '') + '" data-trip="' + trip.id + '"><div class="bg" style="background-image:url(' + p.src + ')"></div>' +
+      '<img src="' + p.src + '" alt="' + esc(p.alt[lang]) + '" loading="lazy">' +
+      (p.credit ? '<span class="photo-credit">' + esc(p.credit) + '</span>' : '') + dots + '</div>';
   }
+  document.addEventListener('click', function(e){
+    var b = e.target.closest && e.target.closest('.photo-dots button'); if (!b) return;
+    var frame = b.closest('.photo-frame'), trip = TOURS.filter(function(x){ return x.id === frame.getAttribute('data-trip'); })[0];
+    var p = trip.photos[+b.getAttribute('data-photo')];
+    frame.querySelector('img').src = p.src; frame.querySelector('img').alt = p.alt[lang];
+    frame.querySelector('.bg').style.backgroundImage = 'url(' + p.src + ')';
+    var c = frame.querySelector('.photo-credit');
+    if (p.credit){ if (!c){ c = document.createElement('span'); c.className = 'photo-credit'; frame.insertBefore(c, frame.querySelector('.photo-dots')); } c.textContent = p.credit; } else if (c) c.remove();
+    frame.querySelectorAll('.photo-dots button').forEach(function(x){ x.setAttribute('aria-current', String(x === b)); });
+  });
   function facts(trip){
     return '<ul class="facts"><li><b>' + trip.drive + '</b> ' + t().drive + '</li><li><b>' + trip.time + '</b> ' + t().total + '</li><li><b>' + fmtAlt(trip.alt) + ' m</b> ' + t().altitude + '</li></ul>';
   }
